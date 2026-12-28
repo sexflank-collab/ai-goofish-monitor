@@ -171,7 +171,22 @@ async def serve_spa(request: Request, full_path: str):
     Catch-all 路由，将所有非 API 请求重定向到 index.html
     这样可以支持 Vue Router 的 HTML5 History 模式
     """
-    # 如果请求的是静态资源（如 favicon.ico），返回 404
+    # PWA 安装与离线能力所需的根目录静态文件。
+    # 必须在通用静态资源 404 判断之前显式提供，否则 Service Worker、
+    # Web App Manifest 和图标会被 SPA fallback 拦截。
+    pwa_assets = {
+        "sw.js": ("application/javascript", {"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"}),
+        "manifest.webmanifest": ("application/manifest+json", {"Cache-Control": "no-cache"}),
+        "icons/monitor.svg": ("image/svg+xml", {"Cache-Control": "public, max-age=86400"}),
+    }
+    if full_path in pwa_assets:
+        asset_path = os.path.join("dist", *full_path.split("/"))
+        if os.path.isfile(asset_path):
+            media_type, headers = pwa_assets[full_path]
+            return FileResponse(asset_path, media_type=media_type, headers=headers)
+        return JSONResponse(status_code=404, content={"error": "PWA 资源未找到"})
+
+    # 如果请求的是其他静态资源（如 favicon.ico），返回 404
     if full_path.endswith(('.ico', '.png', '.jpg', '.jpeg', '.gif', '.svg', '.css', '.js', '.json')):
         return JSONResponse(status_code=404, content={"error": "资源未找到"})
 

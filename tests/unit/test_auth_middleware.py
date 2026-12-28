@@ -76,9 +76,12 @@ def test_websocket_accepts_valid_session_and_same_origin():
     app = FastAPI()
     app.include_router(websocket.router)
     client = TestClient(app)
-    client.cookies.set(COOKIE_NAME, create_session("admin"))
+    token = create_session("admin")
 
-    with client.websocket_connect("/ws", headers={"Origin": "http://testserver"}) as connection:
+    with client.websocket_connect(
+        "/ws",
+        headers={"Origin": "http://testserver", "Cookie": f"{COOKIE_NAME}={token}"},
+    ) as connection:
         assert connection is not None
 
 

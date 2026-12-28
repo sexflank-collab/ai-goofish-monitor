@@ -210,8 +210,6 @@ async def auth_logout():
 app.middleware("http")(require_authenticated_api)
 
 # 主页路由 - 服务 Vue 3 SPA
-from fastapi.responses import JSONResponse
-
 @app.get("/")
 async def read_root(request: Request):
     """提供 Vue 3 SPA 的主页面"""

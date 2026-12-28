@@ -6,7 +6,12 @@
 
 - 必须通过 HTTPS 域名访问（localhost 开发环境除外）。
 - 服务端正常运行并能访问静态前端文件。
-- 登录认证仍由现有服务端提供；Service Worker 不缓存 `/api`、`/auth` 或 WebSocket 内容。
+- 在 `.env` 中设置至少 12 位的 `WEB_PASSWORD`，不要使用默认密码。
+- 在 `.env` 中设置至少 32 位随机字符串作为 `WEB_SESSION_SECRET`；多 worker 部署时所有 worker 必须使用相同值。
+- 可使用 `python -c "import secrets; print(secrets.token_urlsafe(48))"` 生成会话密钥。
+- 服务端 API、私有静态文件和 WebSocket 均要求有效的 HttpOnly 会话 Cookie；登录接口有失败次数限制。
+- 登录配置不完整或使用弱口令时，服务会拒绝启动。升级后请先检查现有 `.env`，再重启容器。
+- Service Worker 不缓存 `/api`、`/auth` 或 WebSocket 内容。
 
 ## 添加到 iPhone 主屏幕
 

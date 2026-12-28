@@ -456,7 +456,6 @@ try {
         }
         Write-Summary -Url $url -EnvPath $envPath -LogPath $logPath `
             -Username (Get-DotEnvValue -Path $envPath -Key 'WEB_USERNAME' -Default 'admin') `
-`
             -AiState $aiState -ServiceRunning
         exit 0
     }
@@ -501,7 +500,6 @@ try {
 
     Write-Summary -Url $browserUrl -EnvPath $envPath -LogPath $logPath `
         -Username (Get-DotEnvValue -Path $envPath -Key 'WEB_USERNAME' -Default 'admin') `
-`
         -AiState $aiState -ServiceRunning:(-not $NoStart)
 
     if (-not $NoStart -and -not $startedOk) { exit 1 }

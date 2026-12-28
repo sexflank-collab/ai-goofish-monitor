@@ -3,10 +3,19 @@
 整合所有路由和服务
 """
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+import hmac
+import os
+import time
+
+from dotenv import dotenv_values
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse
+from pydantic import BaseModel
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+from src.api.auth_middleware import require_authenticated_api
+from src.api.session_auth import COOKIE_NAME, SESSION_TTL_SECONDS, create_session, verify_session
 from src.api.routes import (
     dashboard,
     tasks,
@@ -131,7 +140,6 @@ app.mount("/static", StaticFiles(directory="static"), name="static")
 
 # 挂载 Vue 3 前端构建产物
 # 注意：需要在所有 API 路由之后挂载，以避免覆盖 API 路由
-import os
 if os.path.exists("dist"):
     app.mount("/assets", StaticFiles(directory="dist/assets"), name="assets")
 
@@ -144,15 +152,6 @@ async def health_check():
 
 
 # 认证状态检查端点
-from fastapi import Request, HTTPException
-from fastapi.responses import FileResponse, JSONResponse
-from pydantic import BaseModel
-from src.api.session_auth import COOKIE_NAME, SESSION_TTL_SECONDS, create_session, verify_session
-from src.api.auth_middleware import require_authenticated_api
-import hmac
-import time
-from dotenv import dotenv_values
-
 class LoginRequest(BaseModel):
     username: str
     password: str

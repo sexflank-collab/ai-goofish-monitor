@@ -260,6 +260,7 @@ async def serve_spa(request: Request, full_path: str):
         "sw.js": ("application/javascript", {"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"}),
         "manifest.webmanifest": ("application/manifest+json", {"Cache-Control": "no-cache"}),
         "icons/monitor.svg": ("image/svg+xml", {"Cache-Control": "public, max-age=86400"}),
+        "icons/monitor-180.png": ("image/png", {"Cache-Control": "public, max-age=86400"}),
     }
     if full_path in pwa_assets:
         asset_path = os.path.join("dist", *full_path.split("/"))

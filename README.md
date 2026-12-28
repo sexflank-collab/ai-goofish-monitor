@@ -80,7 +80,8 @@ docker compose up -d
 | `OPENAI_API_KEY` | AI 模型 API Key | 是 |
 | `OPENAI_BASE_URL` | OpenAI 兼容接口地址 | 是 |
 | `OPENAI_MODEL_NAME` | 支持图片输入的模型名称 | 是 |
-| `WEB_USERNAME` / `WEB_PASSWORD` | Web UI 登录账号密码，默认 `admin/admin123` | 否 |
+| `WEB_USERNAME` / `WEB_PASSWORD` | Web UI 管理账号与强密码（密码至少 12 位） | 是 |
+| `WEB_SESSION_SECRET` | 至少 32 位随机会话签名密钥，多 worker 必须相同 | 是 |
 
 其余配置见下方“配置说明”。
 
@@ -88,7 +89,7 @@ docker compose up -d
 ### 第一次使用
 
 1. 打开默认 Web UI `http://127.0.0.1:8000` 并登录。
-2. 进入“闲鱼账号管理”，使用 [Chrome 扩展](https://chromewebstore.google.com/detail/xianyu-login-state-extrac/eidlpfjiodpigmfcahkmlenhppfklcoa) 导出并粘贴闲鱼登录态 JSON。
+2. 确认使用本机 `localhost` 或 HTTPS 访问；远程访问请先配置 HTTPS，不要通过公网 HTTP 登录或导入 Cookie。然后进入“闲鱼账号管理”，使用 [Chrome 扩展](https://chromewebstore.google.com/detail/xianyu-login-state-extrac/eidlpfjiodpigmfcahkmlenhppfklcoa) 导出并粘贴闲鱼登录态 JSON。
 3. 登录态文件会保存到 `state/` 目录，例如 `state/acc_1.json`。
 4. 回到“任务管理”，创建任务并绑定账号后即可运行。
 
@@ -267,9 +268,10 @@ cd web-ui && npm run build
 <details>
 <summary>点击展开认证说明</summary>
 
-- Web UI 当前使用登录页收集账号密码，并通过 `POST /auth/status` 校验。
-- 登录成功后，前端会在浏览器本地保存登录状态，用于路由守卫和 WebSocket 初始化。
-- 默认账号密码为 `admin/admin123`，生产环境请务必修改。
+- Web UI 使用 `POST /auth/status` 校验管理员凭据，并签发 HttpOnly、SameSite=Strict 会话 Cookie。
+- localStorage 只保留界面状态，不作为后端授权凭据；管理 API、私有静态文件和 WebSocket 都会验证服务端会话。
+- 启动前必须配置至少 12 位的 `WEB_PASSWORD` 和至少 32 位随机字符串的 `WEB_SESSION_SECRET`；未配置或使用弱密码时服务拒绝启动。
+- 远程访问必须使用 HTTPS。不要将闲鱼 Cookie、API Key 或 `.env` 提交到 GitHub。
 
 </details>
 

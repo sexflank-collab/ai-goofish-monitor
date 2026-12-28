@@ -7,11 +7,12 @@ on:
       - feature/iphone-monitor-center-pwa
     paths:
       - "web-ui/**"
-      - "src/app.py"
+      - "src/**/*.py"
       - ".github/workflows/web-ui-build.yml"
   pull_request:
     paths:
       - "web-ui/**"
+      - "src/**/*.py"
       - ".github/workflows/web-ui-build.yml"
 
 jobs:

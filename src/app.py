@@ -149,6 +149,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 from src.api.session_auth import COOKIE_NAME, SESSION_TTL_SECONDS, create_session, verify_session
 import hmac
+import time
 from urllib.parse import urlsplit
 from dotenv import dotenv_values
 
@@ -157,13 +158,25 @@ class LoginRequest(BaseModel):
     password: str
 
 
+_login_failures: dict[str, list[float]] = {}
+
+
 @app.post("/auth/status")
 async def auth_status(payload: LoginRequest, request: Request):
     """验证管理员凭据并签发 HttpOnly 会话 Cookie。"""
-    username_ok = hmac.compare_digest(payload.username, app_settings.web_username)
-    password_ok = hmac.compare_digest(payload.password, app_settings.web_password)
+    client_ip = request.client.host if request.client else "unknown"
+    now = time.time()
+    recent_failures = [stamp for stamp in _login_failures.get(client_ip, []) if now - stamp < 300]
+    if len(recent_failures) >= 10:
+        raise HTTPException(status_code=429, detail="登录尝试过于频繁，请稍后再试")
+
+    username_ok = hmac.compare_digest(payload.username.encode("utf-8"), app_settings.web_username.encode("utf-8"))
+    password_ok = hmac.compare_digest(payload.password.encode("utf-8"), app_settings.web_password.encode("utf-8"))
     if not (username_ok and password_ok):
+        recent_failures.append(now)
+        _login_failures[client_ip] = recent_failures
         raise HTTPException(status_code=401, detail="认证失败")
+    _login_failures.pop(client_ip, None)
 
     response = JSONResponse({"authenticated": True, "username": payload.username})
     response.set_cookie(
@@ -171,7 +184,7 @@ async def auth_status(payload: LoginRequest, request: Request):
         value=create_session(payload.username),
         max_age=SESSION_TTL_SECONDS,
         httponly=True,
-        secure=request.url.scheme == "https",
+        secure=(request.url.scheme == "https" or request.headers.get("x-forwarded-proto", "").split(",")[0].strip() == "https"),
         samesite="strict",
         path="/",
     )

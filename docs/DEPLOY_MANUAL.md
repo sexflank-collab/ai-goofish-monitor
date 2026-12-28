@@ -199,8 +199,14 @@ notepad .env
 
 先生成会话密钥（Linux/macOS 可用 `openssl rand -hex 32`；Windows 可用 Python 命令生成）：
 
+Linux/macOS：
 ```bash
 openssl rand -hex 32
+```
+
+Windows PowerShell：
+```powershell
+python -c "import secrets; print(secrets.token_hex(32))"
 ```
 
 将生成的 64 位十六进制字符串填入 `WEB_SESSION_SECRET`，并给 `WEB_PASSWORD` 设置至少 12 位强密码。服务在这两项缺失或密码过弱时会拒绝启动。

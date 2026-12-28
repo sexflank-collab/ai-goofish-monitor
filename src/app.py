@@ -148,9 +148,9 @@ from fastapi import Request, HTTPException
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 from src.api.session_auth import COOKIE_NAME, SESSION_TTL_SECONDS, create_session, verify_session
+from src.api.auth_middleware import require_authenticated_api
 import hmac
 import time
-from urllib.parse import urlsplit
 from dotenv import dotenv_values
 
 class LoginRequest(BaseModel):
@@ -207,29 +207,7 @@ async def auth_logout():
     return response
 
 
-@app.middleware("http")
-async def require_authenticated_api(request: Request, call_next):
-    """所有管理 API 默认要求有效的服务端会话；健康检查和登录入口除外。"""
-    path = request.url.path
-    protected_api = path.startswith("/api/")
-    protected_files = path == "/static" or path.startswith("/static/")
-    if (protected_api or protected_files):
-        if request.method not in ("GET", "HEAD", "OPTIONS"):
-            origin = request.headers.get("origin")
-            if origin and urlsplit(origin).netloc.lower() != request.url.netloc.lower():
-                return JSONResponse(status_code=403, content={"detail": "跨站请求已拒绝"})
-        username = verify_session(request.cookies.get(COOKIE_NAME))
-        if not username:
-            return JSONResponse(status_code=401, content={"detail": "需要登录"})
-    response = await call_next(request)
-    response.headers.setdefault("X-Content-Type-Options", "nosniff")
-    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-    response.headers.setdefault("X-Frame-Options", "DENY")
-    if path.startswith("/api/") or path == "/static" or path.startswith("/static/"):
-        response.headers["Cache-Control"] = "no-store"
-        response.headers["Pragma"] = "no-cache"
-    return response
-
+app.middleware("http")(require_authenticated_api)
 
 # 主页路由 - 服务 Vue 3 SPA
 from fastapi.responses import JSONResponse

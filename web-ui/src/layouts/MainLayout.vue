@@ -14,7 +14,7 @@ const mobileItems = [
   { to: '/dashboard', label: '首页', icon: Home },
   { to: '/tasks', label: '任务', icon: ListTodo },
   { to: '/results', label: '商品', icon: PackageSearch },
-  { to: '/settings?tab=notifications', label: '提醒', icon: Bell },
+  { to: '/reminders', label: '提醒', icon: Bell },
 ]
 </script>
 

@@ -5,13 +5,15 @@ import hmac
 import os
 import secrets
 import time
+from dotenv import dotenv_values
 from typing import Optional
 
 COOKIE_NAME = "monitor_session"
 SESSION_TTL_SECONDS = 12 * 60 * 60
 # A process-local fallback keeps development usable, but logs everyone out on restart.
 # Production deployments should set WEB_SESSION_SECRET to a persistent random value.
-_SECRET = (os.getenv("WEB_SESSION_SECRET") or secrets.token_urlsafe(48)).encode("utf-8")
+_ENV_FILE_SECRET = dotenv_values(".env").get("WEB_SESSION_SECRET")
+_SECRET = (os.getenv("WEB_SESSION_SECRET") or _ENV_FILE_SECRET or secrets.token_urlsafe(48)).encode("utf-8")
 
 
 def create_session(username: str, now: Optional[int] = None) -> str:

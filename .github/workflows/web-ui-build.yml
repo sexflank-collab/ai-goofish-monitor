@@ -44,6 +44,11 @@ jobs:
           node -e "const a=require('/tmp/npm-audit.json'); for (const [name,v] of Object.entries(a.vulnerabilities || {})) console.log(name + ': ' + v.severity + ', direct=' + v.isDirect + ', fix=' + JSON.stringify(v.fixAvailable))"
       - name: Type-check and build
         run: npm run build
+      - name: Validate Docker Compose configuration
+        working-directory: .
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
       - name: Check backend Python syntax
         working-directory: .
         run: python -m compileall -q src/app.py src/api

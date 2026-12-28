@@ -41,6 +41,12 @@ const routes = [
         meta: { titleKey: 'routes.results', requiresAuth: true },
       },
       {
+        path: 'reminders',
+        name: 'Reminders',
+        component: () => import('@/views/RemindersView.vue'),
+        meta: { titleKey: 'routes.reminders', requiresAuth: true },
+      },
+      {
         path: 'logs',
         name: 'Logs',
         component: () => import('@/views/LogsView.vue'),

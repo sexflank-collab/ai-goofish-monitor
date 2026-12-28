@@ -78,7 +78,7 @@ def test_websocket_accepts_valid_session_and_same_origin():
     client = TestClient(app)
     client.cookies.set(COOKIE_NAME, create_session("admin"))
 
-    with client.websocket_connect("/ws") as connection:
+    with client.websocket_connect("/ws", headers={"Origin": "http://testserver"}) as connection:
         assert connection is not None
 
 

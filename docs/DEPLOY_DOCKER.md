@@ -104,8 +104,8 @@ OPENAI_MODEL_NAME=XiaomiMiMo/MiMo-V2-Flash   # 必须支持图片输入
 OPENAI_API_KEY=sk-xxxx
 SERVER_PORT=8000
 WEB_USERNAME=admin
-WEB_PASSWORD=至少 12 位强密码
-WEB_SESSION_SECRET=至少 32 位随机字符串
+WEB_PASSWORD=
+WEB_SESSION_SECRET=
 RUN_HEADLESS=true                            # 容器里必须是 true
 ```
 
@@ -115,7 +115,7 @@ RUN_HEADLESS=true                            # 容器里必须是 true
 openssl rand -hex 32
 ```
 
-缺少强密码或会话密钥时，服务会拒绝启动。
+请把上面两项留空的变量填好：`WEB_PASSWORD` 填你自己设置的至少 12 位强密码；`WEB_SESSION_SECRET` 填 `openssl rand -hex 32` 的输出。不要把示例占位文字直接当作密码。缺少强密码或会话密钥时，服务会拒绝启动。
 
 几条和容器强相关的规则：
 

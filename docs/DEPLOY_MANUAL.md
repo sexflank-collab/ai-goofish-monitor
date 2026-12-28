@@ -197,6 +197,14 @@ Copy-Item .env.example .env
 notepad .env
 ```
 
+先生成会话密钥（Linux/macOS 可用 `openssl rand -hex 32`；Windows 可用 Python 命令生成）：
+
+```bash
+openssl rand -hex 32
+```
+
+将生成的 64 位十六进制字符串填入 `WEB_SESSION_SECRET`，并给 `WEB_PASSWORD` 设置至少 12 位强密码。服务在这两项缺失或密码过弱时会拒绝启动。
+
 只改下面这些，其余保持默认即可（文件里有中文注释）：
 
 | 变量 | 必填 | 说明 |
@@ -205,7 +213,8 @@ notepad .env
 | `OPENAI_MODEL_NAME` | ✅ | **必须支持图片输入（Vision）** 的模型名 |
 | `OPENAI_API_KEY` | ✅/可选 | 模型密钥；部分自建/免鉴权服务可留空 |
 | `SERVER_PORT` | | 默认 `8000` |
-| `WEB_USERNAME` / `WEB_PASSWORD` | | 管理界面账号密码，默认 `admin` / `admin123`，**建议改掉** |
+| `WEB_USERNAME` / `WEB_PASSWORD` | ✅ | 管理界面账号与强密码（至少 12 位，无默认密码） |
+| `WEB_SESSION_SECRET` | ✅ | 至少 32 位随机字符串，多 worker 必须使用同一个值 |
 | `RUN_HEADLESS` | | 默认 `true`（后台跑）。遇到滑块验证码临时改 `false` 手动过一次 |
 | `LOGIN_IS_EDGE` | | 只有 Edge 时设 `true` |
 | `PCURL_TO_MOBILE` | | 默认 `true`，PC 链接转移动端，建议保持 |
@@ -240,8 +249,7 @@ $env:PYTHONUTF8 = '1'      # 避免控制台中文乱码
 .\.venv\Scripts\python.exe -m src.app
 ```
 
-想让手机/同事在你的局域网访问，把 `--host 127.0.0.1` 换成 `0.0.0.0`，
-首次会弹「Windows Defender 防火墙」→ 勾选专用网络 → 允许。
+远程/iPhone 访问必须使用 HTTPS 反向代理。不要把原始 HTTP 管理端口直接暴露到公网，也不要在 HTTP 连接中输入管理员密码或导入闲鱼 Cookie。若需要局域网访问，先配置 Caddy/Nginx 等 HTTPS 入口，再按反向代理方案调整监听地址。
 
 启动成功后控制台会打印 `应用启动完成`，**这个窗口不能关**（关了服务就停了）。
 要停服务：窗口里按 `Ctrl + C`。
@@ -290,7 +298,7 @@ Invoke-RestMethod http://127.0.0.1:8000/health
 Get-NetTCPConnection -LocalPort 8000 -State Listen | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force }
 
 # 改端口：改 .env 的 SERVER_PORT，重启
-# 改密码：改 .env 的 WEB_PASSWORD，重启（浏览器里旧的登录状态要清一下/localStorage）
+# 改密码：改 .env 的 WEB_PASSWORD，重启；服务端会话 Cookie 会在有效期内失效或过期
 
 # 备份（先停服务，保证 SQLite 一致）
 Copy-Item data\app.sqlite3 "D:\backup\app-$(Get-Date -f yyyyMMdd).sqlite3"

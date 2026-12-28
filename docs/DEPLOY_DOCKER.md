@@ -15,7 +15,7 @@
 | --- | --- |
 | 项目名 / 容器名 | `ai-goofish-monitor` / `ai-goofish-monitor-app` |
 | 镜像 | `${APP_IMAGE:-ghcr.io/usagi-org/ai-goofish:latest}`，`pull_policy: always` |
-| 端口 | `8000:8000`（宿主 8000 → 容器 8000） |
+| 端口 | `127.0.0.1:8000:8000`（默认仅宿主机本地访问，避免原始 HTTP 管理端口暴露公网） |
 | 进程管理 | `init: true`（镜像内还有 `tini`），`restart: unless-stopped` |
 | 容器内环境 | `RUNNING_IN_DOCKER=true`、`TZ=Asia/Shanghai`、`PYTHONUNBUFFERED=1`、`PLAYWRIGHT_BROWSERS_PATH=/ms-playwright`、`APP_DATABASE_FILE=/app/data/app.sqlite3` |
 | 浏览器 | 镜像已装 Chromium（`playwright install --with-deps chromium`），**不需要**宿主机的 Chrome |
@@ -104,12 +104,24 @@ OPENAI_MODEL_NAME=XiaomiMiMo/MiMo-V2-Flash   # 必须支持图片输入
 OPENAI_API_KEY=sk-xxxx
 SERVER_PORT=8000
 WEB_USERNAME=admin
-WEB_PASSWORD=改成你自己的密码
+WEB_PASSWORD=至少 12 位强密码
+WEB_SESSION_SECRET=至少 32 位随机字符串
 RUN_HEADLESS=true                            # 容器里必须是 true
 ```
 
+会话密钥可以用以下命令生成后填入 `.env`：
+
+```bash
+openssl rand -hex 32
+```
+
+缺少强密码或会话密钥时，服务会拒绝启动。
+
 几条和容器强相关的规则：
 
+- **远程/iPhone 访问必须使用 HTTPS**。Docker 默认只绑定宿主机 `127.0.0.1:8000`；建议在宿主机配置 Caddy/Nginx HTTPS 反向代理，再让代理转发到该本地端口。
+- 不要将容器原始 HTTP 端口直接映射到公网或在公网使用 HTTP 登录；不要在 HTTP 连接中导入闲鱼 Cookie。
+- 如需修改宿主机本地访问端口，编辑 compose 的端口映射左侧，仍建议保留 `127.0.0.1` 绑定。
 - **`RUN_HEADLESS` 必须 `true`**：容器里没有图形界面，改成 false 会直接失败。
 - **`LOGIN_IS_EDGE` 在容器里无效**：镜像没装 Edge，代码检测到 `RUNNING_IN_DOCKER=true`
   会强制用内置 Chromium。

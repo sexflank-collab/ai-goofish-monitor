@@ -44,5 +44,5 @@ jobs:
       - name: Test session authentication helpers
         working-directory: .
         run: |
-          python -m pip install pytest python-dotenv
-          python -m pytest -q --confcutdir=tests/unit tests/unit/test_session_auth.py
+          python -m pip install pytest python-dotenv fastapi httpx
+          python -m pytest -q --confcutdir=tests/unit tests/unit/test_session_auth.py tests/unit/test_auth_middleware.py

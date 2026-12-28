@@ -27,7 +27,7 @@ function goAccounts() {
 }
 
 function goNotifications() {
-  router.push({ name: 'Settings', query: { tab: 'notifications' } })
+  router.push({ name: 'Reminders' })
 }
 
 function goPrompts() {

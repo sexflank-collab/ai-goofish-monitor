@@ -44,13 +44,49 @@ function Read-Answer {
     return $text.Trim()
 }
 
+function New-RandomHexSecret {
+    $bytes = New-Object byte[] 48
+    $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+    try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
+    return [BitConverter]::ToString($bytes).Replace('-', '').ToLowerInvariant()
+}
+
+function Ensure-SecureWebCredentials {
+    param([string]$EnvPath, [switch]$NonInteractive)
+
+    $password = Get-DotEnvValue -Path $EnvPath -Key 'WEB_PASSWORD' -Default ''
+    if ($password.Length -lt 12 -or $password -eq 'admin123') {
+        if ($NonInteractive) {
+            throw 'WEB_PASSWORD 未设置或强度不足。请在 .env 中设置至少 12 位强密码后重新运行部署。'
+        }
+        do {
+            $password = Read-Answer '请设置 Web 管理密码（至少 12 位，不使用默认密码）' ''
+            if ($password.Length -lt 12 -or $password -eq 'admin123') {
+                Write-Warn '密码至少需要 12 位，请重新输入。'
+            }
+        } while ($password.Length -lt 12 -or $password -eq 'admin123')
+        $confirm = Read-Answer '请再次输入 Web 管理密码' ''
+        if ($password -cne $confirm) {
+            throw '两次输入的 Web 管理密码不一致，请重新运行部署。'
+        }
+        }
+
+    $secret = Get-DotEnvValue -Path $EnvPath -Key 'WEB_SESSION_SECRET' -Default ''
+    if ($secret.Length -lt 32) {
+        $secret = New-RandomHexSecret
+        Set-DotEnvValue -Path $EnvPath -Key 'WEB_SESSION_SECRET' -Value $secret
+        Write-Ok '已自动生成 WEB_SESSION_SECRET（不会在控制台显示）'
+    }
+    Write-Ok 'Web 管理认证配置已就绪'
+}
+
 function Invoke-ConfigWizard {
     param([string]$EnvPath, [int]$DefaultPort = 8000)
 
     Write-Host ''
     Write-Host '  ------------------- 首次配置向导 -------------------' -ForegroundColor Cyan
     Write-Host '   直接回车可使用方括号内的默认值；' -ForegroundColor Gray
-    Write-Host '   这里跳过的项，之后可以在 Web 界面「系统设置」里补填。' -ForegroundColor Gray
+    Write-Host '   AI 项可稍后在 Web 界面补填；管理员密码必须设置强密码。' -ForegroundColor Gray
     Write-Host ''
 
     $baseUrl = Read-Answer 'AI 接口地址 OPENAI_BASE_URL' (Get-DotEnvValue -Path $EnvPath -Key 'OPENAI_BASE_URL' -Default 'https://api-inference.modelscope.cn/v1/')
@@ -58,7 +94,6 @@ function Invoke-ConfigWizard {
     $modelName = Read-Answer '模型名称 OPENAI_MODEL_NAME（需支持图片）' (Get-DotEnvValue -Path $EnvPath -Key 'OPENAI_MODEL_NAME' -Default 'XiaomiMiMo/MiMo-V2-Flash')
     $portText = Read-Answer 'Web 访问端口' "$DefaultPort"
     $username = Read-Answer 'Web 登录账号' 'admin'
-    $password = Read-Answer 'Web 登录密码' 'admin123'
 
     Set-DotEnvValue -Path $EnvPath -Key 'OPENAI_BASE_URL' -Value $baseUrl
     if (-not [string]::IsNullOrWhiteSpace($apiKey)) {
@@ -76,10 +111,11 @@ function Invoke-ConfigWizard {
 }
 
 function Write-Summary {
-    param([string]$Url, [string]$EnvPath, [string]$LogPath, [string]$Username, [string]$Password, [string]$AiState = 'none', [switch]$ServiceRunning)
+    param([string]$Url, [string]$EnvPath, [string]$LogPath, [string]$Username, [string]$AiState = 'none', [switch]$ServiceRunning)
     Write-Head '部署完成'
     Write-KeyValue '访问地址' $Url 'Green'
-    Write-KeyValue '登录账号' "$Username / $Password"
+    Write-KeyValue '登录账号' $Username
+    Write-KeyValue '登录密码' '已写入 .env（不在控制台回显）'
     $aiText = '未配置（Web 界面「系统设置」中可填）'
     if ($AiState -eq 'ready') { $aiText = '已就绪' }
     if ($AiState -eq 'nokey') { $aiText = '接口就绪，密钥为空（部分服务商不需要）' }
@@ -326,7 +362,8 @@ try {
                 'OPENAI_MODEL_NAME=XiaomiMiMo/MiMo-V2-Flash',
                 'SERVER_PORT=8000',
                 'WEB_USERNAME=admin',
-                'WEB_PASSWORD=admin123',
+                'WEB_PASSWORD=',
+                'WEB_SESSION_SECRET=',
                 'RUN_HEADLESS=true',
                 'LOGIN_IS_EDGE=false'
             )
@@ -368,6 +405,7 @@ try {
     } elseif (-not $aiReady) {
         Write-Warn 'AI 模型尚未配置，AI 分析功能不可用（可稍后在 Web 界面「系统设置」中填写）'
     }
+    Ensure-SecureWebCredentials -EnvPath $envPath -NonInteractive:$Yes
     if ($aiReady -and -not (Test-DotEnvKeyConfigured -Path $envPath -Key 'OPENAI_API_KEY')) {
         Write-Warn 'AI 接口地址与模型已填，但 OPENAI_API_KEY 为空（部分服务商不校验密钥，可忽略）'
     }
@@ -418,7 +456,7 @@ try {
         }
         Write-Summary -Url $url -EnvPath $envPath -LogPath $logPath `
             -Username (Get-DotEnvValue -Path $envPath -Key 'WEB_USERNAME' -Default 'admin') `
-            -Password (Get-DotEnvValue -Path $envPath -Key 'WEB_PASSWORD' -Default 'admin123') `
+`
             -AiState $aiState -ServiceRunning
         exit 0
     }
@@ -463,7 +501,7 @@ try {
 
     Write-Summary -Url $browserUrl -EnvPath $envPath -LogPath $logPath `
         -Username (Get-DotEnvValue -Path $envPath -Key 'WEB_USERNAME' -Default 'admin') `
-        -Password (Get-DotEnvValue -Path $envPath -Key 'WEB_PASSWORD' -Default 'admin123') `
+`
         -AiState $aiState -ServiceRunning:(-not $NoStart)
 
     if (-not $NoStart -and -not $startedOk) { exit 1 }

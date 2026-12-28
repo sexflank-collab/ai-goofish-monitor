@@ -62,7 +62,6 @@ set_scheduler_service(scheduler_service)
 set_task_generation_service(task_generation_service)
 
 
-@asynccontextmanager
 def validate_security_configuration() -> None:
     """拒绝已知弱口令或缺失的会话签名密钥，避免不安全地启动管理服务。"""
     session_secret = os.getenv("WEB_SESSION_SECRET") or dotenv_values(".env").get("WEB_SESSION_SECRET") or ""
@@ -74,6 +73,7 @@ def validate_security_configuration() -> None:
         raise RuntimeError("安全配置缺失：请设置至少 32 位随机字符串作为 WEB_SESSION_SECRET。")
 
 
+@asynccontextmanager
 async def lifespan(app: FastAPI):
     """应用生命周期管理"""
     # 启动时

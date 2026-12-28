@@ -8,6 +8,12 @@ on:
     paths:
       - "web-ui/**"
       - "src/**/*.py"
+      - "scripts/windows/**"
+      - "一键部署-单文件版.bat"
+      - "docker-compose.yaml"
+      - ".env.example"
+      - "README.md"
+      - "docs/DEPLOY_*.md"
       - ".github/workflows/web-ui-build.yml"
   pull_request:
     paths:

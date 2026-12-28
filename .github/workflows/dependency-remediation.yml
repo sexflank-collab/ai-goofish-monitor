@@ -1,0 +1,38 @@
+name: One-time npm dependency remediation
+
+on:
+  push:
+    branches:
+      - feature/iphone-monitor-center-pwa
+    paths:
+      - ".github/workflows/dependency-remediation.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  remediate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/iphone-monitor-center-pwa
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web-ui/package-lock.json
+      - name: Apply compatible security updates
+        working-directory: web-ui
+        run: npm audit fix
+      - name: Commit updated lockfile
+        run: |
+          if ! git diff --quiet -- web-ui/package-lock.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add web-ui/package-lock.json
+            git commit -m "fix(web-ui): update vulnerable npm dependencies"
+            git push origin HEAD:feature/iphone-monitor-center-pwa
+          else
+            echo "No lockfile updates were needed."
+          fi

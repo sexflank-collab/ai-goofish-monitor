@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute } from 'vue-router'
-import { Home, ListTodo, PackageSearch, Settings2 } from 'lucide-vue-next'
+import { Home, ListTodo, PackageSearch, Bell } from 'lucide-vue-next'
 import TheHeader from '@/components/layout/TheHeader.vue'
 import TheSidebar from '@/components/layout/TheSidebar.vue'
 import { useMobileNav } from '@/composables/useMobileNav'
@@ -14,7 +14,7 @@ const mobileItems = [
   { to: '/dashboard', label: '首页', icon: Home },
   { to: '/tasks', label: '任务', icon: ListTodo },
   { to: '/results', label: '商品', icon: PackageSearch },
-  { to: '/settings', label: '设置', icon: Settings2 },
+  { to: '/settings?tab=notifications', label: '提醒', icon: Bell },
 ]
 </script>
 
@@ -74,7 +74,7 @@ const mobileItems = [
         :key="item.to"
         :to="item.to"
         class="flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-semibold text-slate-500 transition-colors"
-        :class="route.path === item.to || (item.to === '/settings' && route.path.startsWith('/settings')) ? 'text-primary' : ''"
+        :class="route.path === item.to.split('?')[0] ? 'text-primary' : ''"
       >
         <component :is="item.icon" class="h-5 w-5" :stroke-width="2.2" />
         <span>{{ item.label }}</span>

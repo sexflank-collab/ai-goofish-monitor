@@ -133,8 +133,10 @@ async def health_check():
 
 # 认证状态检查端点
 from fastapi import Request, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
+from src.api.session_auth import COOKIE_NAME, SESSION_TTL_SECONDS, create_session, verify_session
+import hmac
 
 class LoginRequest(BaseModel):
     username: str
@@ -142,11 +144,51 @@ class LoginRequest(BaseModel):
 
 
 @app.post("/auth/status")
-async def auth_status(payload: LoginRequest):
-    """检查认证状态"""
-    if payload.username == app_settings.web_username and payload.password == app_settings.web_password:
-        return {"authenticated": True, "username": payload.username}
-    raise HTTPException(status_code=401, detail="认证失败")
+async def auth_status(payload: LoginRequest, request: Request):
+    """验证管理员凭据并签发 HttpOnly 会话 Cookie。"""
+    username_ok = hmac.compare_digest(payload.username, app_settings.web_username)
+    password_ok = hmac.compare_digest(payload.password, app_settings.web_password)
+    if not (username_ok and password_ok):
+        raise HTTPException(status_code=401, detail="认证失败")
+
+    response = JSONResponse({"authenticated": True, "username": payload.username})
+    response.set_cookie(
+        key=COOKIE_NAME,
+        value=create_session(payload.username),
+        max_age=SESSION_TTL_SECONDS,
+        httponly=True,
+        secure=request.url.scheme == "https",
+        samesite="strict",
+        path="/",
+    )
+    return response
+
+
+@app.get("/auth/session")
+async def auth_session(request: Request):
+    """检查当前浏览器会话是否仍有效。"""
+    username = verify_session(request.cookies.get(COOKIE_NAME))
+    if not username:
+        raise HTTPException(status_code=401, detail="登录已过期")
+    return {"authenticated": True, "username": username}
+
+
+@app.post("/auth/logout")
+async def auth_logout():
+    response = JSONResponse({"authenticated": False})
+    response.delete_cookie(key=COOKIE_NAME, path="/", httponly=True, samesite="strict")
+    return response
+
+
+@app.middleware("http")
+async def require_authenticated_api(request: Request, call_next):
+    """所有管理 API 默认要求有效的服务端会话；健康检查和登录入口除外。"""
+    path = request.url.path
+    if path.startswith("/api/") and request.method != "OPTIONS":
+        username = verify_session(request.cookies.get(COOKIE_NAME))
+        if not username:
+            return JSONResponse(status_code=401, content={"detail": "需要登录"})
+    return await call_next(request)
 
 
 # 主页路由 - 服务 Vue 3 SPA

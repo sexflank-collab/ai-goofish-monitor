@@ -221,7 +221,14 @@ async def require_authenticated_api(request: Request, call_next):
         username = verify_session(request.cookies.get(COOKIE_NAME))
         if not username:
             return JSONResponse(status_code=401, content={"detail": "需要登录"})
-    return await call_next(request)
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    if path.startswith("/api/") or path == "/static" or path.startswith("/static/"):
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["Pragma"] = "no-cache"
+    return response
 
 
 # 主页路由 - 服务 Vue 3 SPA

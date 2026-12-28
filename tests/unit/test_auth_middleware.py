@@ -53,3 +53,40 @@ def test_cross_origin_mutation_is_rejected_even_with_session():
         headers={"Origin": "https://attacker.example"},
     )
     assert response.status_code == 403
+
+
+def test_websocket_rejects_missing_session():
+    from starlette.websockets import WebSocketDisconnect
+    from src.api.routes import websocket
+
+    app = FastAPI()
+    app.include_router(websocket.router)
+    client = TestClient(app)
+
+    try:
+        with client.websocket_connect("/ws"):
+            raise AssertionError("unauthenticated websocket unexpectedly connected")
+    except WebSocketDisconnect as exc:
+        assert exc.code == 4401
+
+
+def test_websocket_accepts_valid_session_and_same_origin():
+    from src.api.routes import websocket
+
+    app = FastAPI()
+    app.include_router(websocket.router)
+    client = TestClient(app)
+    client.cookies.set(COOKIE_NAME, create_session("admin"))
+
+    with client.websocket_connect("/ws") as connection:
+        assert connection is not None
+
+
+def test_auth_mutations_reject_cross_origin_and_add_no_store_headers():
+    client = _client()
+    response = client.post(
+        "/auth/logout",
+        headers={"Origin": "https://attacker.example"},
+    )
+    assert response.status_code == 403
+    assert response.headers["cache-control"] == "no-store"

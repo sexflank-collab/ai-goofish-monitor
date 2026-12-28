@@ -44,6 +44,17 @@ function Read-Answer {
     return $text.Trim()
 }
 
+function Read-Secret {
+    param([string]$Prompt)
+    $secure = Read-Host ("   " + $Prompt) -AsSecureString
+    $pointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+    try {
+        return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer)
+    } finally {
+        [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer)
+    }
+}
+
 function New-RandomHexSecret {
     $bytes = New-Object byte[] 48
     $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
@@ -60,12 +71,12 @@ function Ensure-SecureWebCredentials {
             throw 'WEB_PASSWORD 未设置或强度不足。请在 .env 中设置至少 12 位强密码后重新运行部署。'
         }
         do {
-            $password = Read-Answer '请设置 Web 管理密码（至少 12 位，不使用默认密码）' ''
+            $password = Read-Secret '请设置 Web 管理密码（至少 12 位，不使用默认密码）'
             if ($password.Length -lt 12 -or $password -eq 'admin123') {
                 Write-Warn '密码至少需要 12 位，请重新输入。'
             }
         } while ($password.Length -lt 12 -or $password -eq 'admin123')
-        $confirm = Read-Answer '请再次输入 Web 管理密码' ''
+        $confirm = Read-Secret '请再次输入 Web 管理密码'
         if ($password -cne $confirm) {
             throw '两次输入的 Web 管理密码不一致，请重新运行部署。'
         }

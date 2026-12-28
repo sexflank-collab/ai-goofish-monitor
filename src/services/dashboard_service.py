@@ -18,7 +18,6 @@ from src.services.dashboard_payloads import (
 )
 from src.services.result_storage_service import list_result_filenames
 
-MAX_RECENT_ACTIVITIES = 8
 
 
 def _build_summary_metrics(tasks: list[Task], summary_list: list[dict[str, Any]], last_updated_at: Any) -> dict[str, Any]:
@@ -34,7 +33,7 @@ def _build_summary_metrics(tasks: list[Task], summary_list: list[dict[str, Any]]
     }
 
 
-async def build_dashboard_snapshot(tasks: list[Task]) -> dict[str, Any]:
+async def build_dashboard_snapshot(tasks: list[Task], activity_limit: int = 8) -> dict[str, Any]:
     task_lookup = {normalize_text(task.keyword): task for task in tasks}
     task_summaries: dict[str, dict[str, Any]] = {
         task.task_name: build_empty_summary(task) for task in tasks
@@ -59,6 +58,6 @@ async def build_dashboard_snapshot(tasks: list[Task]) -> dict[str, Any]:
             recent_activities,
             key=sort_key_by_activity_time,
             reverse=True,
-        )[:MAX_RECENT_ACTIVITIES],
+        )[:max(1, min(int(activity_limit), 50))],
         "focus_file": focus_file,
     }

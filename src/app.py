@@ -63,9 +63,21 @@ set_task_generation_service(task_generation_service)
 
 
 @asynccontextmanager
+def validate_security_configuration() -> None:
+    """拒绝已知弱口令或缺失的会话签名密钥，避免不安全地启动管理服务。"""
+    session_secret = os.getenv("WEB_SESSION_SECRET") or dotenv_values(".env").get("WEB_SESSION_SECRET") or ""
+    if len(app_settings.web_password or "") < 12:
+        raise RuntimeError("安全配置缺失：请在 .env 中设置至少 12 位的 WEB_PASSWORD。")
+    if app_settings.web_password == "admin123":
+        raise RuntimeError("安全配置不安全：请先修改默认 WEB_PASSWORD。")
+    if len(session_secret) < 32:
+        raise RuntimeError("安全配置缺失：请设置至少 32 位随机字符串作为 WEB_SESSION_SECRET。")
+
+
 async def lifespan(app: FastAPI):
     """应用生命周期管理"""
     # 启动时
+    validate_security_configuration()
     print("正在启动应用...")
     bootstrap_sqlite_storage()
     cleanup_task_logs(keep_days=app_settings.task_log_retention_days)
@@ -138,6 +150,7 @@ from pydantic import BaseModel
 from src.api.session_auth import COOKIE_NAME, SESSION_TTL_SECONDS, create_session, verify_session
 import hmac
 from urllib.parse import urlsplit
+from dotenv import dotenv_values
 
 class LoginRequest(BaseModel):
     username: str

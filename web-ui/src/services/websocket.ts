@@ -8,11 +8,7 @@ class WebSocketService {
   private shouldConnect = false;
 
   constructor() {
-    // 延迟连接，等待认证完成
-    // 只有在已登录时才尝试连接
-    if (localStorage.getItem('auth_logged_in') === 'true') {
-      this.connect();
-    }
+    // 仅在服务端会话验证成功后，由 useAuth.start() 启动。
   }
 
   public start() {
@@ -67,7 +63,7 @@ class WebSocketService {
         this.emit('disconnected', { isConnected: false });
       }
       // 只有在 shouldConnect 为 true 或已登录时才重连
-      if (this.shouldConnect || localStorage.getItem('auth_logged_in') === 'true') {
+      if (this.shouldConnect) {
         setTimeout(() => this.connect(), this.reconnectInterval);
       }
     };

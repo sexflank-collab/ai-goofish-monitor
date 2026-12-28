@@ -54,7 +54,7 @@ const mobileItems = [
         <TheSidebar class="sticky top-16 h-[calc(100vh-4rem)] p-4" />
       </aside>
 
-      <main id="main-content" tabindex="-1" class="flex-grow min-w-0 overflow-x-hidden px-3 py-4 pb-24 focus:outline-none sm:p-4 md:p-8 md:pb-8">
+      <main id="main-content" tabindex="-1" class="flex-grow min-w-0 overflow-x-hidden px-3 py-4 pb-28 focus:outline-none sm:p-4 md:p-8 md:pb-8">
         <div class="max-w-7xl mx-auto animate-fade-in">
           <RouterView v-slot="{ Component }">
             <transition name="page" mode="out-in">

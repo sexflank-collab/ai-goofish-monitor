@@ -2,7 +2,7 @@ import zhCNExtra from '@/i18n/messages/zh-CN-extra'
 
 const zhCN = {
   app: {
-    name: '闲鱼智能监控',
+    name: '监控中心',
   },
   locale: {
     switchLabel: '切换语言',
@@ -15,6 +15,7 @@ const zhCN = {
     tasks: '任务管理',
     accounts: '账号管理',
     results: '结果查看',
+    reminders: '提醒',
     logs: '运行日志',
     settings: '系统设置',
   },
@@ -61,7 +62,7 @@ const zhCN = {
     goHome: '返回首页',
     openAccounts: '打开账号管理',
     openNavigation: '打开导航菜单',
-    openNotifications: '打开通知设置',
+    openNotifications: '查看提醒',
     openPrompts: '打开 Prompt 管理',
     searchUnavailable: '任务搜索仅在监控概览页可用...',
     accountManagement: '账号管理',
@@ -231,6 +232,19 @@ const zhCN = {
     dialogDescription: '此操作不可恢复，确定要清空当前任务日志吗？',
     confirmClear: '确认清空',
     trimmedNotice: '...日志过长已截断，仅保留最新内容...',
+  },
+  reminders: {
+    title: '最近推荐',
+    description: '集中查看最近监测任务产生的 AI 推荐和关键词命中结果。',
+    emptyTitle: '暂时没有推荐提醒',
+    emptyDescription: '任务运行并发现符合条件的商品后，推荐动态会显示在这里。',
+    goTasks: '查看监测任务',
+    recentCount: '最近 {count} 条推荐动态',
+    latestFirst: '按时间倒序',
+    openResult: '查看对应商品结果',
+    historyNote: '这里展示结果文件中的最近推荐汇总，不等同于逐条新商品推送或已读/未读消息收件箱。通知渠道请在系统设置中配置。',
+    unknownTime: '时间未知',
+    loadFailed: '加载提醒失败',
   },
   settings: {
     title: '系统设置',

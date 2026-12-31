@@ -39,6 +39,8 @@ class _FakeProcessService:
 
 
 def test_lifespan_cleans_task_logs_on_startup(monkeypatch):
+    monkeypatch.setattr(app_module.app_settings, "web_password", "a-strong-test-password")
+    monkeypatch.setenv("WEB_SESSION_SECRET", "test-session-secret-" + "x" * 40)
     called = {}
     fake_scheduler = _FakeSchedulerService()
     fake_process = _FakeProcessService()

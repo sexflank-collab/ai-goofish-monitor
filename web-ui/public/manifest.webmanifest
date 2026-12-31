@@ -1,0 +1,17 @@
+{
+  "id": "/",
+  "name": "监控中心",
+  "short_name": "监控中心",
+  "description": "闲鱼商品监控任务、商品结果与消息提醒",
+  "lang": "zh-CN",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f8fafc",
+  "theme_color": "#2563eb",
+  "icons": [
+    { "src": "/icons/monitor-180.png", "sizes": "180x180", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/monitor.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

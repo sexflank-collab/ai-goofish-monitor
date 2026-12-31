@@ -1,0 +1,82 @@
+name: Web UI build
+
+on:
+  push:
+    branches:
+      - master
+      - feature/iphone-monitor-center-pwa
+    paths:
+      - "web-ui/**"
+      - "src/**/*.py"
+      - "scripts/windows/**"
+      - "一键部署-单文件版.bat"
+      - "docker-compose.yaml"
+      - ".env.example"
+      - "README.md"
+      - "docs/DEPLOY_*.md"
+      - ".github/workflows/web-ui-build.yml"
+  pull_request:
+    paths:
+      - "web-ui/**"
+      - "src/**/*.py"
+      - ".github/workflows/web-ui-build.yml"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web-ui
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web-ui/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Report dependency audit findings
+        run: |
+          npm audit --json > /tmp/npm-audit.json || true
+          node -e "const a=require('/tmp/npm-audit.json'); for (const [name,v] of Object.entries(a.vulnerabilities || {})) console.log(name + ': ' + v.severity + ', direct=' + v.isDirect + ', fix=' + JSON.stringify(v.fixAvailable))"
+      - name: Type-check and build
+        run: npm run build
+      - name: Validate Docker Compose configuration
+        working-directory: .
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
+      - name: Check backend Python syntax
+        working-directory: .
+        run: python -m compileall -q src/app.py src/api
+      - name: Test session authentication helpers
+        working-directory: .
+        run: |
+          python -m pip install -r requirements.txt
+          python -m pytest -q --confcutdir=tests/unit tests/unit/test_session_auth.py tests/unit/test_auth_middleware.py tests/unit/test_auth_endpoints.py tests/unit/test_app_lifespan.py tests/integration/test_api_dashboard.py
+
+  windows-deployment-scripts:
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Validate PowerShell deployment scripts
+        shell: pwsh
+        run: |
+          $files = @('scripts/windows/deploy.ps1', 'scripts/windows/build-onefile-bat.ps1')
+          foreach ($file in $files) {
+            $parseErrors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD $file), [ref]$null, [ref]$parseErrors) | Out-Null
+            if ($parseErrors.Count -gt 0) {
+              $parseErrors | Format-List
+              throw "PowerShell syntax error in $file"
+            }
+          }
+      - name: Verify generated standalone installer is in sync
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -File scripts/windows/build-onefile-bat.ps1
+          git diff --exit-code -- '一键部署-单文件版.bat'

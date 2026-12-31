@@ -121,3 +121,10 @@ def test_dashboard_summary_aggregates_tasks_and_results(tmp_path, monkeypatch):
     assert "AI 推荐" in statuses
     assert "结果已更新" in statuses
     assert "运行中" in statuses
+
+    limited_response = client.get("/api/dashboard/summary", params={"activity_limit": 1})
+    assert limited_response.status_code == 200
+    assert len(limited_response.json()["recent_activities"]) == 1
+
+    invalid_limit = client.get("/api/dashboard/summary", params={"activity_limit": 51})
+    assert invalid_limit.status_code == 422

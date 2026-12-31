@@ -3,10 +3,19 @@
 整合所有路由和服务
 """
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+import hmac
+import os
+import time
+
+from dotenv import dotenv_values
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse
+from pydantic import BaseModel
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+from src.api.auth_middleware import require_authenticated_api
+from src.api.session_auth import COOKIE_NAME, SESSION_TTL_SECONDS, create_session, verify_session
 from src.api.routes import (
     dashboard,
     tasks,
@@ -62,10 +71,22 @@ set_scheduler_service(scheduler_service)
 set_task_generation_service(task_generation_service)
 
 
+def validate_security_configuration() -> None:
+    """拒绝已知弱口令或缺失的会话签名密钥，避免不安全地启动管理服务。"""
+    session_secret = os.getenv("WEB_SESSION_SECRET") or dotenv_values(".env").get("WEB_SESSION_SECRET") or ""
+    if len(app_settings.web_password or "") < 12:
+        raise RuntimeError("安全配置缺失：请在 .env 中设置至少 12 位的 WEB_PASSWORD。")
+    if app_settings.web_password == "admin123":
+        raise RuntimeError("安全配置不安全：请先修改默认 WEB_PASSWORD。")
+    if len(session_secret) < 32:
+        raise RuntimeError("安全配置缺失：请设置至少 32 位随机字符串作为 WEB_SESSION_SECRET。")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """应用生命周期管理"""
     # 启动时
+    validate_security_configuration()
     print("正在启动应用...")
     bootstrap_sqlite_storage()
     cleanup_task_logs(keep_days=app_settings.task_log_retention_days)
@@ -119,7 +140,6 @@ app.mount("/static", StaticFiles(directory="static"), name="static")
 
 # 挂载 Vue 3 前端构建产物
 # 注意：需要在所有 API 路由之后挂载，以避免覆盖 API 路由
-import os
 if os.path.exists("dist"):
     app.mount("/assets", StaticFiles(directory="dist/assets"), name="assets")
 
@@ -132,26 +152,63 @@ async def health_check():
 
 
 # 认证状态检查端点
-from fastapi import Request, HTTPException
-from fastapi.responses import FileResponse
-from pydantic import BaseModel
-
 class LoginRequest(BaseModel):
     username: str
     password: str
 
 
-@app.post("/auth/status")
-async def auth_status(payload: LoginRequest):
-    """检查认证状态"""
-    if payload.username == app_settings.web_username and payload.password == app_settings.web_password:
-        return {"authenticated": True, "username": payload.username}
-    raise HTTPException(status_code=401, detail="认证失败")
+_login_failures: dict[str, list[float]] = {}
 
+
+@app.post("/auth/status")
+async def auth_status(payload: LoginRequest, request: Request):
+    """验证管理员凭据并签发 HttpOnly 会话 Cookie。"""
+    client_ip = request.client.host if request.client else "unknown"
+    now = time.time()
+    recent_failures = [stamp for stamp in _login_failures.get(client_ip, []) if now - stamp < 300]
+    if len(recent_failures) >= 10:
+        raise HTTPException(status_code=429, detail="登录尝试过于频繁，请稍后再试")
+
+    username_ok = hmac.compare_digest(payload.username.encode("utf-8"), app_settings.web_username.encode("utf-8"))
+    password_ok = hmac.compare_digest(payload.password.encode("utf-8"), app_settings.web_password.encode("utf-8"))
+    if not (username_ok and password_ok):
+        recent_failures.append(now)
+        _login_failures[client_ip] = recent_failures
+        raise HTTPException(status_code=401, detail="认证失败")
+    _login_failures.pop(client_ip, None)
+
+    response = JSONResponse({"authenticated": True, "username": payload.username})
+    response.set_cookie(
+        key=COOKIE_NAME,
+        value=create_session(payload.username),
+        max_age=SESSION_TTL_SECONDS,
+        httponly=True,
+        secure=(request.url.scheme == "https" or request.headers.get("x-forwarded-proto", "").split(",")[0].strip() == "https"),
+        samesite="strict",
+        path="/",
+    )
+    return response
+
+
+@app.get("/auth/session")
+async def auth_session(request: Request):
+    """检查当前浏览器会话是否仍有效。"""
+    username = verify_session(request.cookies.get(COOKIE_NAME))
+    if not username:
+        raise HTTPException(status_code=401, detail="登录已过期")
+    return {"authenticated": True, "username": username}
+
+
+@app.post("/auth/logout")
+async def auth_logout():
+    response = JSONResponse({"authenticated": False})
+    response.delete_cookie(key=COOKIE_NAME, path="/", httponly=True, samesite="strict")
+    return response
+
+
+app.middleware("http")(require_authenticated_api)
 
 # 主页路由 - 服务 Vue 3 SPA
-from fastapi.responses import JSONResponse
-
 @app.get("/")
 async def read_root(request: Request):
     """提供 Vue 3 SPA 的主页面"""
@@ -171,7 +228,23 @@ async def serve_spa(request: Request, full_path: str):
     Catch-all 路由，将所有非 API 请求重定向到 index.html
     这样可以支持 Vue Router 的 HTML5 History 模式
     """
-    # 如果请求的是静态资源（如 favicon.ico），返回 404
+    # PWA 安装与离线能力所需的根目录静态文件。
+    # 必须在通用静态资源 404 判断之前显式提供，否则 Service Worker、
+    # Web App Manifest 和图标会被 SPA fallback 拦截。
+    pwa_assets = {
+        "sw.js": ("application/javascript", {"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"}),
+        "manifest.webmanifest": ("application/manifest+json", {"Cache-Control": "no-cache"}),
+        "icons/monitor.svg": ("image/svg+xml", {"Cache-Control": "public, max-age=86400"}),
+        "icons/monitor-180.png": ("image/png", {"Cache-Control": "public, max-age=86400"}),
+    }
+    if full_path in pwa_assets:
+        asset_path = os.path.join("dist", *full_path.split("/"))
+        if os.path.isfile(asset_path):
+            media_type, headers = pwa_assets[full_path]
+            return FileResponse(asset_path, media_type=media_type, headers=headers)
+        return JSONResponse(status_code=404, content={"error": "PWA 资源未找到"})
+
+    # 如果请求的是其他静态资源（如 favicon.ico），返回 404
     if full_path.endswith(('.ico', '.png', '.jpg', '.jpeg', '.gif', '.svg', '.css', '.js', '.json')):
         return JSONResponse(status_code=404, content={"error": "资源未找到"})
 

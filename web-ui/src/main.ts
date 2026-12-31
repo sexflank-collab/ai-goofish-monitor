@@ -10,3 +10,12 @@ app.use(router)
 app.use(i18n)
 
 app.mount('#app')
+
+// Register the PWA shell. API requests are deliberately never cached.
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch((error) => {
+      console.error('PWA service worker registration failed:', error)
+    })
+  })
+}

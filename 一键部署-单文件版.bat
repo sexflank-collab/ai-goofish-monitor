@@ -1195,7 +1195,8 @@ function Ensure-SecureWebCredentials {
         if ($password -cne $confirm) {
             throw '两次输入的 Web 管理密码不一致，请重新运行部署。'
         }
-        }
+        Set-DotEnvValue -Path $EnvPath -Key 'WEB_PASSWORD' -Value $password
+    }
 
     $secret = Get-DotEnvValue -Path $EnvPath -Key 'WEB_SESSION_SECRET' -Default ''
     if ($secret.Length -lt 32) {
@@ -1230,7 +1231,6 @@ function Invoke-ConfigWizard {
         Set-DotEnvValue -Path $EnvPath -Key 'SERVER_PORT' -Value $portText
     }
     Set-DotEnvValue -Path $EnvPath -Key 'WEB_USERNAME' -Value $username
-    Set-DotEnvValue -Path $EnvPath -Key 'WEB_PASSWORD' -Value $password
 
     Write-Host ''
     Write-Ok '配置已写入 .env'

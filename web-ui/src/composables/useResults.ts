@@ -1,6 +1,7 @@
 import { ref, reactive, watch, onMounted, computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import posthog from 'posthog-js'
 import type { ResultInsights, ResultItem } from '@/types/result.d.ts'
 import * as resultsApi from '@/api/results'
 import type { GetResultContentParams } from '@/api/results'
@@ -196,6 +197,7 @@ export function useResults() {
   function exportSelectedResults() {
     if (!selectedFile.value) return
     resultsApi.downloadResultExport(selectedFile.value, { ...filters })
+    posthog.capture('results_exported', { format: 'csv' })
   }
 
   async function deleteSelectedFile(filename?: string) {

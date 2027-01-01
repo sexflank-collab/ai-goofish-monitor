@@ -1,4 +1,5 @@
 import { ref, onMounted } from 'vue'
+import posthog from 'posthog-js'
 import type {
   Task,
   TaskCreateResponse,
@@ -7,6 +8,7 @@ import type {
 } from '@/types/task.d.ts'
 import * as taskApi from '@/api/tasks'
 import { useWebSocket } from '@/composables/useWebSocket'
+import { posthogLog } from '@/lib/posthogLogger'
 
 export function useTasks() {
   const tasks = ref<Task[]>([])
@@ -85,6 +87,7 @@ export function useTasks() {
   async function removeTask(taskId: number) {
     try {
       await taskApi.deleteTask(taskId)
+      posthog.capture('task_deleted', { task_id: taskId })
       // Refresh the list after deleting
       await fetchTasks()
     } catch (e) {
@@ -106,8 +109,11 @@ export function useTasks() {
     }
     try {
       await taskApi.startTask(taskId)
+      posthog.capture('task_started', { task_id: taskId })
+      posthogLog.info('task started', { task_id: taskId })
       // The websocket will update the status, but we can also optimistically update
     } catch (e) {
+      posthogLog.error('task start failed', { task_id: taskId })
       if (task && previous !== undefined) {
         task.is_running = previous
       }
@@ -125,6 +131,7 @@ export function useTasks() {
     stoppingTaskIds.value = next
     try {
       await taskApi.stopTask(taskId)
+      posthog.capture('task_stopped', { task_id: taskId })
     } catch (e) {
       if (e instanceof Error) error.value = e
       throw e

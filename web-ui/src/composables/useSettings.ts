@@ -1,4 +1,5 @@
 import { ref, onMounted } from 'vue'
+import posthog from 'posthog-js'
 import * as settingsApi from '@/api/settings'
 import type {
   NotificationSettings,
@@ -59,6 +60,7 @@ export function useSettings() {
     isSaving.value = true
     try {
       await settingsApi.updateNotificationSettings(payload)
+      posthog.capture('notification_settings_saved')
       const [notif, status] = await Promise.all([
         settingsApi.getNotificationSettings(),
         settingsApi.getSystemStatus()
@@ -79,7 +81,12 @@ export function useSettings() {
   }): Promise<NotificationTestResponse> {
     isSaving.value = true
     try {
-      return await settingsApi.testNotificationSettings(payload)
+      const result = await settingsApi.testNotificationSettings(payload)
+      posthog.capture('notification_test_sent', {
+        channel: payload.channel ?? 'all',
+        success: Object.values(result.results || {}).every((r) => r.success),
+      })
+      return result
     } catch (e) {
       if (e instanceof Error) error.value = e
       throw e
@@ -99,6 +106,7 @@ export function useSettings() {
         delete payload.OPENAI_API_KEY
       }
       await settingsApi.updateAiSettings(payload)
+      posthog.capture('ai_settings_saved')
       if (aiSettings.value.OPENAI_API_KEY) {
         aiSettings.value.OPENAI_API_KEY = ''
       }
@@ -135,6 +143,7 @@ export function useSettings() {
         delete payload.OPENAI_API_KEY
       }
       const res = await settingsApi.testAiSettings(payload)
+      posthog.capture('ai_connection_tested', { success: res.success })
       return res
     } catch (e) {
       if (e instanceof Error) error.value = e

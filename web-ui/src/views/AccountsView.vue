@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import posthog from 'posthog-js'
 import { listAccounts, getAccount, createAccount, updateAccount, deleteAccount, type AccountItem } from '@/api/accounts'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -76,6 +77,7 @@ async function handleCreateAccount() {
   isSaving.value = true
   try {
     await createAccount({ name: newName.value.trim(), content: newContent.value.trim() })
+    posthog.capture('account_created')
     toast({ title: t('accounts.toasts.created') })
     isCreateDialogOpen.value = false
     await fetchAccounts()
@@ -108,6 +110,7 @@ async function handleDeleteAccount() {
   isSaving.value = true
   try {
     await deleteAccount(deleteName.value)
+    posthog.capture('account_deleted')
     toast({ title: t('accounts.toasts.deleted') })
     isDeleteDialogOpen.value = false
     await fetchAccounts()

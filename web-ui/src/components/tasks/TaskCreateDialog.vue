@@ -2,6 +2,7 @@
 import { ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import posthog from 'posthog-js'
 import { createTaskWithAI } from '@/api/tasks'
 import { useTaskGenerationJob } from '@/composables/useTaskGenerationJob'
 import type { TaskGenerateRequest } from '@/types/task.d.ts'
@@ -32,6 +33,7 @@ const route = useRoute()
 const isFormOpen = ref(false)
 const isProgressOpen = ref(false)
 const isSubmitting = ref(false)
+let pendingCreateProps: Record<string, unknown> = {}
 const defaultAccountPath = ref('')
 const defaultValues = ref({})
 const {
@@ -49,6 +51,15 @@ function resolveAccountPath(accountName: string) {
 async function handleCreateTask(data: TaskGenerateRequest) {
   isSubmitting.value = true
   clearJob()
+  // 仅记录任务配置的非敏感属性，不含任务名、关键词等用户输入。
+  pendingCreateProps = {
+    decision_mode: data.decision_mode ?? 'ai',
+    account_strategy: data.account_strategy ?? 'auto',
+    analyze_images: Boolean(data.analyze_images),
+    personal_only: Boolean(data.personal_only),
+    has_schedule: Boolean(data.cron),
+    max_pages: data.max_pages,
+  }
   try {
     const result = await createTaskWithAI(data)
     if (result.job) {
@@ -58,10 +69,12 @@ async function handleCreateTask(data: TaskGenerateRequest) {
       isSubmitting.value = false
       return
     }
+    posthog.capture('task_created', pendingCreateProps)
     emit('created')
     toast({ title: t('tasks.toasts.created') })
     isFormOpen.value = false
   } catch (error) {
+    posthog.capture('task_create_failed', { ...pendingCreateProps, stage: 'request' })
     toast({
       title: t('tasks.toasts.createFailed'),
       description: (error as Error).message,
@@ -93,6 +106,7 @@ watch(
     if (!status || status === previousStatus) return
     if (status === 'completed') {
       isSubmitting.value = false
+      posthog.capture('task_created', pendingCreateProps)
       emit('created')
       toast({ title: t('tasks.toasts.created') })
       isProgressOpen.value = false
@@ -101,6 +115,7 @@ watch(
     }
     if (status === 'failed') {
       isSubmitting.value = false
+      posthog.capture('task_create_failed', { ...pendingCreateProps, stage: 'generation' })
       toast({
         title: t('tasks.toasts.createFailed'),
         description: activeJob.value?.error || activeJob.value?.message,

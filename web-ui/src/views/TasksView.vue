@@ -2,6 +2,7 @@
 import { computed, ref, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import posthog from 'posthog-js'
 import { useTasks } from '@/composables/useTasks'
 import type { Task, TaskUpdate } from '@/types/task.d.ts'
 import { parseTaskFormDefaults } from '@/lib/taskFormQuery'
@@ -177,6 +178,7 @@ async function handleToggleEnabled(task: Task, enabled: boolean) {
   task.enabled = enabled
   try {
     await updateTask(task.id, { enabled })
+    posthog.capture('task_enabled_toggled', { task_id: task.id, enabled })
   } catch (e) {
     task.enabled = previous
     toast({
